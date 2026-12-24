@@ -135,7 +135,7 @@ indicator_params <- list(
     "Middle East & North Africa" = list(s = c(80, 99),  e = c(95, 100), sd = 0.5, lo = 60, hi = 100),
     "Europe & Central Asia"      = list(s = c(95, 100), e = c(99, 100), sd = 0.2, lo = 80, hi = 100)
   ),
-  "Poverty headcount ($2.15/day)" = list(
+  "Poverty headcount ($3.00/day)" = list(
     "Sub-Saharan Africa"         = list(s = c(30, 70),  e = c(20, 55),  sd = 2, lo = 0, hi = 90),
     "South Asia"                 = list(s = c(25, 55),  e = c(5, 25),   sd = 2, lo = 0, hi = 80),
     "East Asia & Pacific"        = list(s = c(15, 45),  e = c(1, 10),   sd = 1.5, lo = 0, hi = 70),
@@ -283,6 +283,11 @@ theme_wdi <- function(base_size = 13) {
     )
 }
 
+# One distinct colour per country, for any number of countries
+country_colors <- function(countries) {
+  setNames(grDevices::hcl.colors(length(countries), palette = "Dark 3"), countries)
+}
+
 # Region color palette
 region_colors <- c(
   "Sub-Saharan Africa"         = "#e63946",
@@ -416,6 +421,10 @@ ui <- fluidPage(
     # --- Main panel ---
     mainPanel(
       width = 9,
+      div(class = "alert alert-warning", role = "note",
+          strong("Every number here is synthetic. "),
+          "The country names are real and the figures are randomly generated. For actual values use ",
+          tags$a("data.worldbank.org", href = "https://data.worldbank.org/"), "."),
       tabsetPanel(
         id = "main_tabs", type = "tabs",
 
@@ -493,8 +502,8 @@ ui <- fluidPage(
                 " -- Percentage of students completing the last year of primary education."),
               tags$li(tags$strong("Access to electricity"),
                 " -- Percentage of the population with access to electricity."),
-              tags$li(tags$strong("Poverty headcount ($2.15/day)"),
-                " -- Share of population living below $2.15 per day (2017 PPP)."),
+              tags$li(tags$strong("Poverty headcount ($3.00/day)"),
+                " -- Share of population living below $3.00 per day (2021 PPP)."),
               tags$li(tags$strong("Maternal mortality ratio"),
                 " -- Maternal deaths per 100,000 live births."),
               tags$li(tags$strong("CO2 emissions per capita"),
@@ -601,7 +610,9 @@ server <- function(input, output, session) {
                         color = country, group = country)) +
       geom_line(linewidth = 1, alpha = 0.85) +
       geom_point(size = 1.8, alpha = 0.7) +
-      scale_color_brewer(palette = "Set2", name = "Country") +
+      # Set2 holds eight colours and the selector allows fifteen countries, so the
+      # ninth onwards used to be drawn with no colour at all.
+      scale_color_manual(values = country_colors(sort(unique(df$country))), name = "Country") +
       labs(title = ind,
            subtitle = paste0(input$year_range[1], " - ", input$year_range[2],
                              " | ", length(input$countries), " countries selected"),
@@ -793,10 +804,12 @@ server <- function(input, output, session) {
 
   output$download_data <- downloadHandler(
     filename = function() {
-      paste0("wdi_dashboard_data_", Sys.Date(), ".csv")
+      paste0("SYNTHETIC_wdi_style_data_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      write.csv(selected_data(), file, row.names = FALSE)
+      # The rows carry real country names, so the file says what it is in every row.
+      out <- cbind(data_note = "synthetic, not World Bank data", selected_data())
+      write.csv(out, file, row.names = FALSE)
     }
   )
 }

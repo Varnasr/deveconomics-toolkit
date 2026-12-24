@@ -2,7 +2,7 @@
 
 **Interactive Shiny apps for development economics, impact evaluation, and the international development sector.**
 
-A suite of 11 open-source tools built with R Shiny and Python Shiny — designed for researchers, practitioners, and students working in global development. Created for [Impact Mojo](https://impactmojo.com).
+A suite of 11 open-source tools built with R Shiny and Python Shiny — designed for researchers, practitioners, and students working in global development. Created for [Impact Mojo](https://www.impactmojo.in).
 
 ---
 
@@ -23,21 +23,21 @@ A suite of 11 open-source tools built with R Shiny and Python Shiny — designed
 |-----|-----------|--------------|
 | [Gini & Lorenz Curve Tool](r-shiny/gini-lorenz/) | R Shiny | Calculate Gini, Theil, and Palma ratio from generated or user-supplied data. Compare distributions side by side with interactive Lorenz curves. |
 | [MPI Explorer](python-shiny/mpi-explorer/) | Python Shiny | Explore the Multidimensional Poverty Index using the Alkire-Foster method. Radar charts, decomposition by dimension, and sensitivity to the poverty cutoff. |
-| [Poverty Line Analysis](r-shiny/poverty-line-analysis/) | R Shiny | Compute FGT(0/1/2) and Watts indices against World Bank poverty lines ($2.15, $3.65, $6.85). Simulate growth and redistribution scenarios. |
+| [Poverty Line Analysis](r-shiny/poverty-line-analysis/) | R Shiny | Compute FGT(0/1/2) and Watts indices against the World Bank poverty lines of June 2025 ($3.00, $4.20 and $8.30 a day at 2021 PPP). Simulate growth and redistribution scenarios. |
 
 ### Program Design & Management
 
 | App | Framework | What it does |
 |-----|-----------|--------------|
 | [Theory of Change Visualizer](python-shiny/theory-of-change/) | Python Shiny | Build interactive ToC diagrams with sector templates (Education, Health, Livelihoods, WASH). Auto-generates narrative descriptions and exportable summaries. |
-| [Cost-Benefit Analysis Tool](python-shiny/cost-benefit-analysis/) | Python Shiny | Calculate NPV, BCR, and IRR with tornado diagrams, Monte Carlo simulation, and a cost-effectiveness tab benchmarked against GiveWell thresholds. |
-| [LogFrame Builder](r-shiny/logframe-builder/) | R Shiny | Build logical frameworks with editable matrices, indicator tracking with progress bars, results chain visualization, and HTML/CSV export. 6 sector templates. |
+| [Cost-Benefit Analysis Tool](python-shiny/cost-benefit-analysis/) | Python Shiny | Calculate NPV, BCR, and IRR with tornado diagrams, Monte Carlo simulation, and a cost-effectiveness tab with a benchmark range you set yourself. |
+| [LogFrame Builder](r-shiny/logframe-builder/) | R Shiny | Build logical frameworks with editable matrices, indicator tracking with progress bars, results chain visualization, and HTML/CSV export. 5 sector templates and a blank one. |
 
 ### Data Exploration
 
 | App | Framework | What it does |
 |-----|-----------|--------------|
-| [WDI Dashboard](r-shiny/wdi-dashboard/) | R Shiny | Explore 15 development indicators across 50 countries and 6 regions. Time series, cross-country comparisons, scatter plots, and downloadable data tables. |
+| [WDI Dashboard](r-shiny/wdi-dashboard/) | R Shiny | Explore 15 indicators across 50 countries and 6 regions. The figures are synthetic, made to look like the World Development Indicators, and must not be cited. Time series, cross-country comparisons, scatter plots, and downloadable data tables. |
 
 ---
 
@@ -134,11 +134,13 @@ deveconomics-toolkit/
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest tests/ -q
+python -m pytest tests/ -q          # the Python apps
+Rscript tests/test_r_apps.R          # the R apps, base R only
 ```
 
-CI compiles every Python app, imports each one and asserts it defines a Shiny
-`App`, runs the test suite, and parses every R app.
+CI runs on Python 3.12, because the pinned minimum of SciPy publishes no wheel for
+3.11. It compiles every Python app, imports each one and asserts it defines a
+Shiny `App`, runs both test suites, and parses every R app.
 
 ### On the power calculator's numbers
 
@@ -171,7 +173,10 @@ Alkire-Foster implementation in `mpi-explorer`, and the NPV, benefit-cost ratio,
 IRR and discounted-payback functions in `cost-benefit-analysis`, which agree
 with closed form exactly.
 
-The five R apps have a parse check and no test coverage.
+The R apps are tested too. `tests/test_r_apps.R` reads the functions out of each
+`app.R` and compares the Gini, Theil and Palma figures, the Foster-Greer-Thorbecke
+and Watts indices, the regression discontinuity estimates and the logframe template
+with closed forms and known answers. It does not start the apps.
 
 ## Deployment Options
 
@@ -180,19 +185,19 @@ Each app is self-contained and can be deployed independently:
 | Platform | Best for | Guide |
 |----------|----------|-------|
 | **shinyapps.io** | R apps — free tier available | `rsconnect::deployApp("r-shiny/rdd-explorer")` |
-| **Hugging Face Spaces** | Python apps — free GPU/CPU | Create a Space with the Gradio/Docker SDK and point to the app |
+| **Hugging Face Spaces** | Python apps — free GPU/CPU | Create a Space with the Docker SDK and point to the app |
 | **Shinylive** | Python apps — runs entirely in the browser via WebAssembly | `shinylive export app.py site/` |
 | **Posit Connect** | Enterprise deployment for both R and Python | Follow Posit Connect docs |
-| **Docker** | Any app — portable containers | See Dockerfiles (coming soon) |
+| **Docker** | Any app | This repository has no Dockerfiles, so write one for the app you need |
 | **Your website** | Embed any deployed app via `<iframe>` | `<iframe src="https://your-app-url" width="100%" height="800px"></iframe>` |
 
 ---
 
 ## Tech Stack
 
-- **Python Shiny** (6 apps) — `shiny`, `numpy`, `scipy`, `matplotlib`, `pandas`, `statsmodels`
+- **Python Shiny** (6 apps) — `shiny`, `numpy`, `scipy`, `matplotlib`, `pandas`, `statsmodels`, `jinja2`
 - **R Shiny** (5 apps) — `shiny`, `ggplot2`, `dplyr`, `tidyr`, `DT`
-- All apps generate synthetic data for demonstration — no external API calls or datasets required
+- All apps generate synthetic data for demonstration, so none needs an external API or dataset
 
 ---
 

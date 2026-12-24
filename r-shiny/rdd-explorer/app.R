@@ -32,15 +32,11 @@ generate_rdd_data <- function(n, x_min, x_max, cutoff, tau, noise_sd,
     # Fuzzy: compliance is imperfect
     # Those assigned to treatment comply with probability = compliance_rate
     # Those not assigned never receive treatment (one-sided non-compliance)
-    treated <- ifelse(
-      assigned == 1,
-      rbinom(sum(assigned), 1, compliance_rate),
-      0L
-    )
-    # Ensure treated is full-length vector aligned with x
-    treated_full <- integer(n)
-    treated_full[assigned == 1] <- treated
-    treated <- treated_full
+    # Draw one compliance outcome per assigned unit and put it on that unit.
+    # An ifelse() over the full vector used to be indexed again by `assigned`,
+    # which halved the take-up: 0.40 observed where 0.80 was asked for.
+    treated <- integer(n)
+    treated[assigned == 1] <- rbinom(sum(assigned), 1, compliance_rate)
   }
 
   y <- mu0 + tau * treated + rnorm(n, 0, noise_sd)
@@ -313,7 +309,7 @@ ui <- fluidPage(
           ),
           hr(),
           h4("Estimation Summary"),
-          tableOutput("est_table")
+          div(style = "overflow-x: auto;", tableOutput("est_table"))
         ),
 
         # Tab 3: McCrary Test

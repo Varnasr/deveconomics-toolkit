@@ -1,4 +1,4 @@
-shiny>=0.6.0
+shiny>=1.11.0
 numpy
 matplotlib
 pandas

@@ -10,7 +10,8 @@ five in R (`r-shiny/`). No shared package, no build step. Each app is a single
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest tests/ -q                       # the arithmetic
+python -m pytest tests/ -q                       # the Python apps
+Rscript tests/test_r_apps.R                      # the R apps, base R only
 cd python-shiny/rct-power-calculator && shiny run app.py
 cd r-shiny/gini-lorenz && Rscript -e 'shiny::runApp(".")'
 ```
@@ -66,14 +67,35 @@ and was not), which is how the inconsistency hid.
   computed as `(dep_matrix[:, j] * is_poor).sum() / n`), and the NPV, BCR, IRR,
   growth and discounted-payback functions in `cost-benefit-analysis`, which were
   checked against closed form on 2026-09-22 and agree exactly.
-- **The R apps have no test coverage**, only a parse check. 5,113 lines. If you
-  touch `gini-lorenz` or `poverty-line-analysis`, the Gini and the poverty
-  measures both have closed forms worth asserting; that work has not been done.
+- **The R tests do not start the apps.** `tests/test_r_apps.R` reads functions out
+  of each `app.R` with base R and checks them against closed forms (103 checks on
+  24 December 2026). A mistake in a reactive or in the layout still needs a
+  browser.
+- **Poverty lines live in one place**, `wb_lines` in `poverty-line-analysis`: $3.00,
+  $4.20 and $8.30 a day at 2021 PPP, from the World Bank factsheet of June 2025.
+  Until 24 December 2026 the 2017 PPP lines were typed separately into the
+  default, the buttons, the table and the charts. The WDI dashboard, the README
+  and `docs/index.html` state them too, so change all four together.
+- **A deprivation score is a sum of sixths and eighteenths.** Compared with the
+  cutoff by a plain `>=`, floating point left out households exactly on it: 28 of
+  the 1,024 possible patterns at k = 0.5. `poor_at()` in `mpi-explorer` carries a
+  tolerance. Use it, and never compare a score with `k` directly.
+- **`sprintf` in R refuses a format longer than 8,192 bytes.** The logframe
+  stylesheet passed that length and the whole stylesheet was lost, with the app
+  still running. `fill_template()` does the job now.
+- **Shiny for Python keeps a figure's own dpi** and changes its size in inches to
+  fit the space on the page, so text sized for a 14-inch figure overflows a box
+  drawn on a 9-inch one. `theory-of-change` works its dpi out from the space it
+  has. The other apps pin `figure.dpi` at 100 or 120, because a host's
+  matplotlibrc would otherwise change the size of every label.
+- **The WDI dashboard holds invented figures**, and says so on the page and in the
+  name of the file it exports. Keep both.
 
 ## CI
 
 `.github/workflows/ci.yml` compiles every Python app, imports each one and
-asserts it defines a Shiny `App`, runs the test suite, and parses every R app.
+asserts it defines a Shiny `App`, runs both test suites, and parses every R app.
+It runs on Python 3.12, because SciPy 1.18 requires it.
 
 It previously ran, in full:
 

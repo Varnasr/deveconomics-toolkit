@@ -70,7 +70,8 @@ INDICATOR_COLORS = {
     "Assets": "#0E6655",
 }
 
-# Realistic baseline deprivation probabilities (loosely based on global averages)
+# Baseline deprivation probabilities for the synthetic households. Chosen by hand
+# for illustration; they are not published figures.
 BASELINE_DEPRIVATION = {
     "Nutrition": 0.28,
     "Child mortality": 0.06,
@@ -146,12 +147,24 @@ def generate_households(n: int, seed: int = 42) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
+def poor_at(dep_scores, k):
+    """Who is poor at cutoff `k`: a score of k or more.
+
+    The scores are sums of 1/6 and 1/18, which floating point cannot hold, so a
+    household deprived in exactly half the weights can come out as
+    0.49999999999999994. A plain `>=` then calls it not poor. That happened for
+    28 of the 1,024 possible deprivation patterns at k = 0.5, the cutoff the
+    global MPI uses for severe poverty.
+    """
+    return dep_scores >= k - 1e-9
+
+
 def compute_mpi(df: pd.DataFrame, weights: dict, k: float):
     """Return (mpi, H, A, dep_scores, is_poor) using the Alkire-Foster method."""
     w_arr = np.array([weights[ind] for ind in INDICATORS])
     dep_matrix = df[INDICATORS].values  # n x 10, binary
     dep_scores = dep_matrix @ w_arr  # weighted deprivation score per HH
-    is_poor = dep_scores >= k
+    is_poor = poor_at(dep_scores, k)
     H = is_poor.mean()  # headcount ratio
     if is_poor.sum() > 0:
         A = dep_scores[is_poor].mean()  # intensity
@@ -166,7 +179,7 @@ def indicator_contributions(df, weights, k):
     w_arr = np.array([weights[ind] for ind in INDICATORS])
     dep_matrix = df[INDICATORS].values
     dep_scores = dep_matrix @ w_arr
-    is_poor = dep_scores >= k
+    is_poor = poor_at(dep_scores, k)
     n = len(df)
     contributions = {}
     censored_rates = {}
@@ -308,10 +321,10 @@ Each household is assessed across **10 indicators** grouped into
 
 | Dimension | Indicator | Deprived if... | Weight |
 |---|---|---|---|
-| **Health** (1/3) | Nutrition | Any household member is undernourished (BMI < 18.5 for adults; stunted/wasted for children) | 1/6 |
+| **Health** (1/3) | Nutrition | Any child is stunted, or any person with data available is underweight | 1/6 |
 | | Child mortality | A child under 18 has died in the household in the past 5 years | 1/6 |
 | **Education** (1/3) | Years of schooling | No household member aged 10+ has completed 6 years of schooling | 1/6 |
-| | School attendance | Any school-aged child (up to grade 8) is not attending school | 1/6 |
+| | School attendance | Any school-aged child is not attending school up to the age of completing class eight | 1/6 |
 | **Living Standards** (1/3) | Cooking fuel | Household cooks with dung, wood, charcoal, or coal | 1/18 |
 | | Sanitation | Household sanitation facility is not improved or is shared | 1/18 |
 | | Drinking water | Household does not have access to improved drinking water or the improved source is 30+ minutes away | 1/18 |
@@ -332,6 +345,15 @@ least one-third of weighted indicators).
 - **H** (Incidence / Headcount Ratio) = proportion of population that is MPI-poor
 - **A** (Intensity) = average deprivation score among the MPI-poor
 - **MPI = H x A** — the adjusted headcount ratio
+
+---
+
+### Global figures, 2026
+
+The 2026 global MPI covers 108 countries and 6.3 billion people. It counts 1.2 billion
+of them, 18.9 per cent, as living in acute multidimensional poverty at k = 1/3, and 534
+million as severely poor, with a score of one half or more. The households in this app
+are synthetic and are not drawn from those data.
 
 ---
 
@@ -362,12 +384,8 @@ The 10 MPI indicators also map to SDGs 2 (Zero Hunger), 3 (Good Health),
 
 1. Alkire, S. & Foster, J. (2011). "Counting and multidimensional
    poverty measurement." *Journal of Public Economics*, 95(7-8), 476-487.
-2. Alkire, S., Kanagaratnam, U. & Suppa, N. (2024). *The Global
-   Multidimensional Poverty Index (MPI) 2024*. OPHI MPI Methodological
-   Note 56, University of Oxford.
-3. UNDP & OPHI (2023). *2023 Global Multidimensional Poverty Index —
-   Unstacking Global Poverty: Data for High-Impact Action*. United
-   Nations Development Programme.
+2. UNDP & OPHI (2026). [*Global Multidimensional Poverty Index 2026:
+   Statistical update*](https://hdr.undp.org/system/files/documents/global-report-document/mpistatisticalupdate2026en.pdf).
 
 ---
 
@@ -389,6 +407,15 @@ Built with **Python Shiny** and **Matplotlib**.
                 style="max-width:860px; padding:24px;",
             ),
         ),
+    ),
+    # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+    # legible width and scrolls inside its own tab. Page titles may wrap.
+    ui.tags.style(
+        "@media (max-width: 767px) {"
+        " .tab-pane { overflow-x: auto; }"
+        " .tab-pane .shiny-plot-output { min-width: 860px; }"
+        " .bslib-page-title { white-space: normal; }"
+        "}"
     ),
     title="MPI Explorer — Impact Mojo",
     fillable=True,

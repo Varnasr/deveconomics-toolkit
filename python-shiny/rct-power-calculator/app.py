@@ -10,6 +10,9 @@ import power as pw
 import matplotlib.pyplot as plt
 import matplotlib
 matplotlib.use("Agg")
+# Shiny draws at the figure's dpi, so a host matplotlibrc would otherwise
+# change the size of every label.
+matplotlib.rcParams["figure.dpi"] = 100
 
 # --- UI ---
 app_ui = ui.page_sidebar(
@@ -39,7 +42,7 @@ app_ui = ui.page_sidebar(
         ),
         ui.panel_conditional(
             "input.solve_for !== 'sample_size'",
-            ui.input_numeric("n_per_arm", "Sample size per arm", value=100, min=10, max=100000, step=10),
+            ui.input_numeric("n_per_arm", "Sample size per arm (the larger arm, if they differ)", value=100, min=10, max=100000, step=10),
         ),
         ui.input_slider("alpha", "Significance level (α)", min=0.01, max=0.10, value=0.05, step=0.01),
         ui.input_radio_buttons(
@@ -58,9 +61,16 @@ app_ui = ui.page_sidebar(
         ),
         ui.hr(),
         ui.h5("Treatment Arms"),
-        ui.input_numeric("n_arms", "Number of treatment arms", value=2, min=2, max=10, step=1),
-        ui.input_slider(
-            "treat_share", "Share in treatment (for 2-arm)", min=0.1, max=0.9, value=0.5, step=0.05
+        ui.input_numeric("n_arms", "Number of arms, including control", value=2, min=2, max=10, step=1),
+        ui.panel_conditional(
+            "input.n_arms <= 2",
+            ui.input_slider(
+                "treat_share", "Share in treatment", min=0.1, max=0.9, value=0.5, step=0.05
+            ),
+        ),
+        ui.panel_conditional(
+            "input.n_arms > 2",
+            ui.p("With more than two arms, every arm is the same size.", class_="text-muted small"),
         ),
         width=340,
     ),
@@ -90,7 +100,8 @@ by computing the relationship between:
 #### Key features
 
 - **Cluster-randomized designs**: Accounts for intra-cluster correlation via the design effect
-- **Multiple treatment arms**: Adjusts for Bonferroni correction with >2 arms
+- **More than two arms**: Applies a Bonferroni correction for the comparisons against control, and the total counts every arm
+- **Clusters**: Shows how many clusters the sample needs at your average cluster size
 - **Flexible allocation**: Vary treatment/control split (optimal at 50/50 for equal-variance designs)
 
 #### Formulas
@@ -117,6 +128,15 @@ where m is the cluster size and ρ is the ICC.
             ),
         ),
     ),
+    # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+    # legible width and scrolls inside its own tab. Page titles may wrap.
+    ui.tags.style(
+        "@media (max-width: 767px) {"
+        " .tab-pane { overflow-x: auto; }"
+        " .tab-pane .shiny-plot-output { min-width: 860px; }"
+        " .bslib-page-title { white-space: normal; }"
+        "}"
+    ),
     title="RCT Power Calculator — Impact Mojo",
     fillable=True,
 )
@@ -131,24 +151,36 @@ def server(input, output, session):
         return 1.0
 
     @reactive.calc
+    def share():
+        """Treatment share of one treatment-control comparison."""
+        return input.treat_share() if input.n_arms() == 2 else 0.5
+
+    @reactive.calc
     def compute_result():
         de = design_effect()
-        p = input.treat_share()
+        p = share()
         two_sided = input.test_type() == "two_sided"
         kw = dict(p=p, de=de, two_sided=two_sided, n_arms=input.n_arms())
 
         if input.solve_for() == "sample_size":
-            n_t, n_c = pw.n_per_arm(
+            arms = pw.n_all_arms(
                 input.effect_size(), input.alpha(), input.power(), **kw
             )
-            return {
+            result = {
                 "type": "sample_size",
-                "n_treatment": int(np.ceil(n_t)),
-                "n_control": int(np.ceil(n_c)),
-                "n_per_arm": int(np.ceil(max(n_t, n_c))),
-                "n_total": int(np.ceil(n_t + n_c)),
+                "n_control": arms[0],
+                "n_treatment": arms[1],
+                "n_treatment_arms": len(arms) - 1,
+                "n_per_arm": max(arms),
+                "n_total": sum(arms),
                 "de": de,
             }
+            if input.clustered():
+                per_arm = [pw.clusters_needed(n, input.cluster_size()) for n in arms]
+                result["clusters_control"] = per_arm[0]
+                result["clusters_treatment"] = per_arm[1]
+                result["clusters_total"] = sum(per_arm)
+            return result
 
         # For the other two modes the user supplies a per-arm figure, so the
         # equivalent total is what the formulas take.
@@ -172,10 +204,20 @@ def server(input, output, session):
     def main_result():
         r = compute_result()
         if r["type"] == "sample_size":
+            each = " in each treatment arm" if r["n_treatment_arms"] > 1 else ""
             return ui.div(
                 ui.h2(f"N = {r['n_total']:,}", style="color: #2c6fbb; margin-top:20px;"),
-                ui.p(f"Total sample size needed: {r['n_total']:,}"),
-                ui.p(f"Treatment: {r['n_treatment']:,}  |  Control: {r['n_control']:,}"),
+                ui.p(f"Total sample size needed across the {r['n_treatment_arms'] + 1} arms: {r['n_total']:,}"),
+                ui.p(f"Treatment: {r['n_treatment']:,}{each}  |  Control: {r['n_control']:,}"),
+                ui.p(
+                    f"Clusters: {r['clusters_total']:,} in all "
+                    f"({r['clusters_treatment']:,}{each or ' in treatment'}, {r['clusters_control']:,} in control)"
+                ) if "clusters_total" in r else None,
+                ui.p(
+                    "This uses a normal approximation, which is too optimistic when a trial has few "
+                    "clusters. Treat the figure as a minimum.",
+                    class_="text-muted small",
+                ) if "clusters_total" in r else None,
                 ui.p(f"Design effect: {r['de']:.2f}") if r["de"] > 1 else None,
                 style="text-align:center; padding: 30px;",
             )
@@ -202,24 +244,26 @@ def server(input, output, session):
         two_sided = input.test_type() == "two_sided"
         fig, ax = plt.subplots(figsize=(8, 4))
         de = design_effect()
+        p = share()
+        larger = max(p, 1 - p)  # the axis is people in the larger arm
 
         if input.solve_for() == "sample_size":
             d = input.effect_size()
             ns = np.arange(10, 2001, 10)
-            powers = [pw.power(d, 2 * n, input.alpha(), p=0.5, de=de,
+            powers = [pw.power(d, n / larger, input.alpha(), p=p, de=de,
                                two_sided=two_sided, n_arms=input.n_arms()) for n in ns]
             ax.plot(ns, powers, color="#2c6fbb", linewidth=2)
             ax.axhline(y=input.power(), color="#e74c3c", linestyle="--", alpha=0.7, label=f"Target power = {input.power()}")
             r = compute_result()
             ax.axvline(x=r["n_per_arm"], color="#2ecc71", linestyle="--", alpha=0.7, label=f"Required n/arm = {r['n_per_arm']}")
-            ax.set_xlabel("Sample size per arm")
+            ax.set_xlabel("Sample size per arm (larger arm)")
             ax.set_ylabel("Statistical power")
             ax.set_title("Power curve by sample size")
 
         elif input.solve_for() == "power":
             ds = np.linspace(0.01, 1.0, 200)
             n = input.n_per_arm()
-            powers = [pw.power(d, 2 * n, input.alpha(), p=0.5, de=de,
+            powers = [pw.power(d, n / larger, input.alpha(), p=p, de=de,
                                two_sided=two_sided, n_arms=input.n_arms()) for d in ds]
             ax.plot(ds, powers, color="#8e44ad", linewidth=2)
             ax.axvline(x=input.effect_size(), color="#e74c3c", linestyle="--", alpha=0.7, label=f"Your effect = {input.effect_size()}")
@@ -229,13 +273,13 @@ def server(input, output, session):
 
         else:  # mde
             ns = np.arange(10, 2001, 10)
-            mdes = [pw.mde(2 * n, input.alpha(), input.power(), p=0.5, de=de,
+            mdes = [pw.mde(n / larger, input.alpha(), input.power(), p=p, de=de,
                            two_sided=two_sided, n_arms=input.n_arms()) for n in ns]
             ax.plot(ns, mdes, color="#8e44ad", linewidth=2)
             ax.axvline(x=input.n_per_arm(), color="#e74c3c", linestyle="--", alpha=0.7, label=f"Your n/arm = {input.n_per_arm()}")
             r = compute_result()
             ax.axhline(y=r["mde"], color="#2ecc71", linestyle="--", alpha=0.7, label=f"MDE = {r['mde']:.3f}")
-            ax.set_xlabel("Sample size per arm")
+            ax.set_xlabel("Sample size per arm (larger arm)")
             ax.set_ylabel("MDE (standard deviations)")
             ax.set_title("MDE curve by sample size")
 
@@ -250,16 +294,18 @@ def server(input, output, session):
         two_sided = input.test_type() == "two_sided"
         fig, axes = plt.subplots(2, 2, figsize=(10, 8))
         de = design_effect()
+        p = share()
+        larger = max(p, 1 - p)  # the axis is people in the larger arm
 
         # Power vs N for different effect sizes
         ax = axes[0, 0]
         ns = np.arange(20, 1501, 10)
         for d in [0.1, 0.2, 0.3, 0.5]:
-            powers = [pw.power(d, 2 * n, input.alpha(), p=0.5, de=de,
+            powers = [pw.power(d, n / larger, input.alpha(), p=p, de=de,
                                two_sided=two_sided, n_arms=input.n_arms()) for n in ns]
             ax.plot(ns, powers, label=f"d = {d}", linewidth=1.5)
         ax.axhline(y=0.8, color="gray", linestyle=":", alpha=0.5)
-        ax.set_xlabel("N per arm")
+        ax.set_xlabel("N per arm (larger arm)")
         ax.set_ylabel("Power")
         ax.set_title("Power by sample size & effect size")
         ax.legend(fontsize=8)
@@ -269,10 +315,10 @@ def server(input, output, session):
         ax = axes[0, 1]
         ns = np.arange(20, 1501, 10)
         for pwr in [0.7, 0.8, 0.9, 0.95]:
-            mdes = [pw.mde(2 * n, input.alpha(), pwr, p=0.5, de=de,
+            mdes = [pw.mde(n / larger, input.alpha(), pwr, p=p, de=de,
                            two_sided=two_sided, n_arms=input.n_arms()) for n in ns]
             ax.plot(ns, mdes, label=f"Power = {pwr}", linewidth=1.5)
-        ax.set_xlabel("N per arm")
+        ax.set_xlabel("N per arm (larger arm)")
         ax.set_ylabel("MDE (SD)")
         ax.set_title("MDE by sample size & power")
         ax.legend(fontsize=8)
@@ -287,7 +333,7 @@ def server(input, output, session):
             m = input.cluster_size()
             for m_val in [10, 20, 50, 100]:
                 des = [pw.design_effect(m_val, icc) for icc in iccs]
-                powers = [pw.power(d, 2 * n, input.alpha(), p=0.5, de=de_val,
+                powers = [pw.power(d, n / larger, input.alpha(), p=p, de=de_val,
                                    two_sided=two_sided, n_arms=input.n_arms())
                           for de_val in des]
                 ax.plot(iccs, powers, label=f"Cluster size = {m_val}", linewidth=1.5)
@@ -315,12 +361,12 @@ def server(input, output, session):
         ax = axes[1, 1]
         ds = np.linspace(0.05, 0.8, 100)
         for pwr in [0.7, 0.8, 0.9, 0.95]:
-            ns_required = [pw.n_total(d, input.alpha(), pwr, p=0.5, de=de,
-                                      two_sided=two_sided, n_arms=input.n_arms()) / 2
+            ns_required = [pw.n_total(d, input.alpha(), pwr, p=p, de=de,
+                                      two_sided=two_sided, n_arms=input.n_arms()) * larger
                            for d in ds]
             ax.plot(ds, ns_required, label=f"Power = {pwr}", linewidth=1.5)
         ax.set_xlabel("Effect size (d)")
-        ax.set_ylabel("N per arm")
+        ax.set_ylabel("N per arm (larger arm)")
         ax.set_title("Required N by effect size & power")
         ax.set_ylim(0, 3000)
         ax.legend(fontsize=8)
