@@ -9,6 +9,9 @@ import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
+# Shiny draws at the figure's dpi, so a host matplotlibrc would otherwise
+# change the size of every label.
+matplotlib.rcParams["figure.dpi"] = 100
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 import statsmodels.api as sm
@@ -97,47 +100,6 @@ SIDEBAR = ui.sidebar(
     bg="#f8f9fa",
 )
 
-app_ui = ui.page_sidebar(
-    SIDEBAR,
-    ui.navset_tab(
-        ui.nav_panel(
-            "DiD Plot",
-            ui.output_plot("did_plot", height="560px"),
-            ui.output_text_verbatim("did_estimate_text"),
-        ),
-        ui.nav_panel(
-            "Regression Output",
-            ui.output_text_verbatim("regression_table"),
-        ),
-        ui.nav_panel(
-            "Event Study",
-            ui.output_plot("event_study_plot", height="560px"),
-            ui.output_text_verbatim("event_study_text"),
-        ),
-        ui.nav_panel(
-            "About",
-            ui.div(
-                ui.HTML(_about_html := ""),  # placeholder — replaced below
-                style="max-width: 800px; padding: 20px 10px;",
-            ),
-        ),
-    ),
-    title=ui.div(
-        ui.h3(
-            "Difference-in-Differences Simulator",
-            style="margin:0; display:inline;",
-        ),
-        ui.span(
-            " — Impact Mojo",
-            style="font-size:1rem; color:#6c757d; font-weight:400;",
-        ),
-        style="padding: 6px 0;",
-    ),
-    fillable=True,
-)
-
-# Patch in the About HTML (keeps the UI definition cleaner) ----------------
-
 ABOUT_HTML = """
 <h3>About This Simulator</h3>
 
@@ -167,7 +129,9 @@ Y_it = &alpha; + &beta;<sub>1</sub>&middot;Post_t + &beta;<sub>2</sub>&middot;Tr
   <li>
     <strong>Parallel Trends</strong> &mdash; In the absence of treatment, the
     treatment and control groups would have followed the same trajectory over
-    time. This is the most critical and testable assumption. Use the
+    time. The method rests on this assumption, and it cannot be tested
+    directly, because nobody observes the treated group untreated. Similar
+    trends before treatment make it more believable and do not prove it. Use the
     <em>"Violate parallel trends"</em> toggle to see what happens when it
     fails.
   </li>
@@ -218,12 +182,6 @@ red flag.
 </p>
 """
 
-# We need to rebuild the About nav panel properly. The placeholder above
-# is never rendered; instead we reconstruct the ui object directly.
-# Because Shiny for Python constructs the UI tree eagerly, the simplest
-# approach is to define the full UI again with the HTML included. We use
-# a helper function and re-assign app_ui.
-
 def _build_ui():
     sidebar = SIDEBAR
 
@@ -241,18 +199,27 @@ def _build_ui():
             ui.nav_panel(
                 "DiD Plot",
                 ui.output_plot("did_plot", height="560px"),
-                ui.output_text_verbatim("did_estimate_text"),
+                ui.output_code("did_estimate_text"),
             ),
             ui.nav_panel(
                 "Regression Output",
-                ui.output_text_verbatim("regression_table"),
+                ui.output_code("regression_table"),
             ),
             ui.nav_panel(
                 "Event Study",
                 ui.output_plot("event_study_plot", height="560px"),
-                ui.output_text_verbatim("event_study_text"),
+                ui.output_code("event_study_text"),
             ),
             about_panel,
+        ),
+        # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+        # legible width and scrolls inside its own tab. Page titles may wrap.
+        ui.tags.style(
+            "@media (max-width: 767px) {"
+            " .tab-pane { overflow-x: auto; }"
+            " .tab-pane .shiny-plot-output { min-width: 860px; }"
+            " .bslib-page-title { white-space: normal; }"
+            "}"
         ),
         title=ui.div(
             ui.h3(
@@ -516,7 +483,7 @@ def server(input, output, session):
         fig.tight_layout()
         return fig
 
-    @render.text
+    @render.code
     def did_estimate_text():
         model = ols_result()
         b = model.params["treat_post"]
@@ -534,7 +501,7 @@ def server(input, output, session):
     # TAB 2 — Regression Output
     # ==================================================================
 
-    @render.text
+    @render.code
     def regression_table():
         model = ols_result()
         summary = model.summary2()
@@ -688,7 +655,7 @@ def server(input, output, session):
         fig.tight_layout()
         return fig
 
-    @render.text
+    @render.code
     def event_study_text():
         coef_df, model = event_study_result()
         lines = [

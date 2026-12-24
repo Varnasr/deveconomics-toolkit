@@ -510,6 +510,7 @@
       .setup-grid { grid-template-columns: 1fr; }
     }
     .setup-card {
+      min-width: 0;
       background: var(--card-bg);
       border: 1px solid var(--border-color);
       border-radius: var(--radius);
@@ -882,7 +883,7 @@
         <div class="app-card"><div class="app-card-inner">
           <div class="lang-badge lang-python">Python Shiny</div>
           <h3>Synthetic Control Visualizer</h3>
-          <p>Visualize the synthetic control method with constrained optimization, in-space and in-time placebo tests, gap plots, and pre-treatment fit diagnostics.</p>
+          <p>Visualize the synthetic control method with constrained optimization, in-space placebo tests, gap plots, and pre-treatment fit diagnostics.</p>
           <div class="features">
             <span class="tag">SCM</span><span class="tag">Placebo tests</span><span class="tag">Gap plots</span><span class="tag">Donor weights</span>
           </div>
@@ -903,7 +904,7 @@
         <div class="app-card"><div class="app-card-inner">
           <div class="lang-badge lang-r">R Shiny</div>
           <h3>Gini &amp; Lorenz Curve Tool</h3>
-          <p>Calculate the Gini coefficient, Theil index, and Palma ratio from generated or uploaded distributions. Compare distributions side by side with interactive Lorenz curves.</p>
+          <p>Calculate the Gini coefficient, Theil index, and Palma ratio from generated or pasted data. Compare distributions side by side with interactive Lorenz curves.</p>
           <div class="features">
             <span class="tag">Gini</span><span class="tag">Theil</span><span class="tag">Palma ratio</span><span class="tag">Lorenz curve</span>
           </div>
@@ -948,9 +949,9 @@
         <div class="app-card"><div class="app-card-inner">
           <div class="lang-badge lang-python">Python Shiny</div>
           <h3>Cost-Benefit Analysis Tool</h3>
-          <p>Calculate NPV, BCR, and IRR with tornado diagrams and Monte Carlo simulation. Includes a cost-effectiveness tab benchmarked against GiveWell thresholds.</p>
+          <p>Calculate NPV, BCR, and IRR with tornado diagrams and Monte Carlo simulation. Includes a cost-effectiveness tab with a benchmark range you set yourself.</p>
           <div class="features">
-            <span class="tag">NPV / BCR / IRR</span><span class="tag">Monte Carlo</span><span class="tag">Tornado</span><span class="tag">GiveWell CEA</span>
+            <span class="tag">NPV / BCR / IRR</span><span class="tag">Monte Carlo</span><span class="tag">Tornado</span><span class="tag">Cost-effectiveness</span>
           </div>
         </div></div>
         <div class="app-card"><div class="app-card-inner">
@@ -977,9 +978,9 @@
         <div class="app-card"><div class="app-card-inner">
           <div class="lang-badge lang-r">R Shiny</div>
           <h3>WDI Dashboard</h3>
-          <p>Explore 15 key development indicators across 50 countries and 6 regions using World Bank WDI data. Time series, cross-country scatter plots, regional comparisons, and downloadable data tables.</p>
+          <p>Explore 15 key development indicators across 50 countries and 6 regions with synthetic figures made to look like the World Development Indicators. Time series, cross-country scatter plots, regional comparisons, and downloadable data tables.</p>
           <div class="features">
-            <span class="tag">World Bank WDI</span><span class="tag">Time series</span><span class="tag">Cross-country</span><span class="tag">Data download</span>
+            <span class="tag">Synthetic data</span><span class="tag">Time series</span><span class="tag">Cross-country</span><span class="tag">Data download</span>
           </div>
         </div></div>
       </div>
@@ -1065,7 +1066,7 @@
             <li><strong>Significance level (&#x03B1;):</strong> Type I error rate (default 0.05)</li>
             <li><strong>Power (1-&#x03B2;):</strong> Probability of detecting a true effect (default 0.80)</li>
             <li><strong>Effect size (Cohen's d):</strong> Standardized effect size</li>
-            <li><strong>Number of treatment arms:</strong> 1 to 5 arms with Bonferroni correction</li>
+            <li><strong>Number of arms, including control:</strong> 2 to 10 arms with Bonferroni correction</li>
             <li><strong>Cluster randomization:</strong> Toggle cluster-level assignment with cluster size and ICC</li>
           </ul>
           <h4>Outputs</h4>
@@ -1131,7 +1132,7 @@
             <li><strong>Treatment effect:</strong> True discontinuity jump</li>
             <li><strong>Cutoff:</strong> Running variable threshold</li>
             <li><strong>Bandwidth:</strong> Window around the cutoff for local estimation</li>
-            <li><strong>Polynomial order:</strong> Degree of the local polynomial (1 or 2)</li>
+            <li><strong>Polynomial order:</strong> Degree of the local polynomial (1 to 4)</li>
             <li><strong>Compliance rate (fuzzy):</strong> Fraction of units that comply with assignment</li>
           </ul>
           <h4>Outputs</h4>
@@ -1192,7 +1193,7 @@
           <p>Calculate and visualize inequality measures from income or expenditure distributions. Compare two distributions side by side to see how policy interventions or structural changes affect inequality.</p>
           <h4>Inputs</h4>
           <ul>
-            <li><strong>Distribution type:</strong> Log-normal, Pareto, or custom data upload</li>
+            <li><strong>Distribution type:</strong> Log-normal, Pareto, exponential, uniform, or pasted values</li>
             <li><strong>Parameters:</strong> Mean, standard deviation (log-normal) or shape parameter (Pareto)</li>
             <li><strong>Sample size:</strong> Number of observations to generate</li>
             <li><strong>Comparison mode:</strong> Toggle a second distribution for side-by-side analysis</li>
@@ -1201,7 +1202,7 @@
           <ul>
             <li>Interactive Lorenz curve with 45-degree equality line</li>
             <li>Gini coefficient, Theil index (GE(1)), Palma ratio (top 10% / bottom 40%)</li>
-            <li>Income share by quintile table</li>
+            <li>Income share by quintile, decile or ventile</li>
             <li>Kernel density plot of the distribution</li>
           </ul>
           <h4>Run it</h4>
@@ -1251,7 +1252,7 @@
           <p>Analyze poverty using the Foster-Greer-Thorbecke family of indices against international and custom poverty lines. Simulate how economic growth and redistribution affect poverty outcomes.</p>
           <h4>Inputs</h4>
           <ul>
-            <li><strong>Poverty line:</strong> $2.15, $3.65, $6.85 (2017 PPP) or custom value</li>
+            <li><strong>Poverty line:</strong> $3.00, $4.20, $8.30 (2021 PPP) or custom value</li>
             <li><strong>Distribution:</strong> Log-normal income with adjustable mean and inequality</li>
             <li><strong>Growth scenario:</strong> Uniform growth rate applied to all incomes</li>
             <li><strong>Redistribution scenario:</strong> Transfer from top to bottom quintile</li>
@@ -1265,7 +1266,7 @@
             <li>Before/after comparison under growth and redistribution</li>
           </ul>
           <h4>Methods</h4>
-          <p>Implements Foster, Greer &amp; Thorbecke (1984): FGT(&#x03B1;) = (1/n) &#x2211; [(z - y&#x1D62;)/z]&#x1D45E; for y&#x1D62; &lt; z. Higher &#x03B1; gives more weight to the poorest. The Watts index uses the log ratio: W = (1/n) &#x2211; ln(z/y&#x1D62;).</p>
+          <p>Implements Foster, Greer &amp; Thorbecke (1984): FGT(&#x03B1;) = (1/n) &#x2211; [(z - y&#x1D62;)/z]<sup>&#x03B1;</sup> for y&#x1D62; &lt; z. Higher &#x03B1; gives more weight to the poorest. The Watts index uses the log ratio: W = (1/n) &#x2211; ln(z/y&#x1D62;).</p>
           <h4>Run it</h4>
           <pre><code><span class="cmd">Rscript</span> <span class="flag">-e</span> <span class="string">"shiny::runApp('r-shiny/poverty-line-analysis')"</span></code></pre>
         </div>
@@ -1284,8 +1285,7 @@
           <ul>
             <li><strong>Sector template:</strong> Education, Health, Livelihoods, WASH, or blank</li>
             <li><strong>Components:</strong> Inputs, Activities, Outputs, Outcomes, Impact (editable at each level)</li>
-            <li><strong>Assumptions:</strong> Add assumptions and risks at each causal link</li>
-            <li><strong>Indicators:</strong> Attach measurable indicators to outputs and outcomes</li>
+            <li><strong>Assumptions:</strong> Add the assumptions behind the whole theory, one on each line</li>
           </ul>
           <h4>Outputs</h4>
           <ul>
@@ -1307,13 +1307,13 @@
         </summary>
         <div class="doc-body">
           <h4>Overview</h4>
-          <p>A comprehensive CBA/CEA calculator for development projects. Computes standard investment metrics, runs sensitivity analysis, and benchmarks cost-effectiveness against GiveWell thresholds.</p>
+          <p>A comprehensive CBA/CEA calculator for development projects. Computes standard investment metrics, runs sensitivity analysis, and compares the cost per unit of effect with a benchmark range you set.</p>
           <h4>Inputs</h4>
           <ul>
             <li><strong>Project horizon:</strong> Number of years (1-30)</li>
             <li><strong>Discount rate:</strong> Social discount rate for present value calculations</li>
-            <li><strong>Costs:</strong> Year-by-year cost streams (initial + recurring)</li>
-            <li><strong>Benefits:</strong> Year-by-year monetized benefit streams</li>
+            <li><strong>Costs:</strong> Up to 10 cost categories, each with an opening amount and an annual growth rate</li>
+            <li><strong>Benefits:</strong> Up to 10 benefit categories, each with an opening amount, an annual growth rate and a start year</li>
             <li><strong>Monte Carlo parameters:</strong> Distribution assumptions for uncertainty analysis</li>
           </ul>
           <h4>Outputs</h4>
@@ -1322,7 +1322,7 @@
             <li>Cumulative NPV chart over the project horizon</li>
             <li>Tornado diagram showing sensitivity to each input parameter</li>
             <li>Monte Carlo histogram of NPV distribution with confidence intervals</li>
-            <li>Cost-effectiveness ratio benchmarked against GiveWell's $50-$150/DALY thresholds</li>
+            <li>Cost per unit of effect, compared with a benchmark range you set</li>
           </ul>
           <h4>Run it</h4>
           <pre><code><span class="cmd">cd</span> python-shiny/cost-benefit-analysis
@@ -1341,8 +1341,8 @@
           <p>Build and manage logical frameworks for development projects with editable matrices, progress tracking, and sector-specific templates aligned with major donor requirements.</p>
           <h4>Inputs</h4>
           <ul>
-            <li><strong>Template:</strong> Choose from 6 sector templates or start blank</li>
-            <li><strong>Hierarchy levels:</strong> Goal, Purpose, Outputs, Activities</li>
+            <li><strong>Template:</strong> Choose from 5 sector templates or start blank</li>
+            <li><strong>Hierarchy levels:</strong> Goal, Purpose (outcomes), Outputs, Activities</li>
             <li><strong>Indicators:</strong> OVI (Objectively Verifiable Indicators) with baselines and targets</li>
             <li><strong>Means of verification:</strong> Data sources for each indicator</li>
             <li><strong>Assumptions:</strong> Risks and conditions at each level</li>
@@ -1367,11 +1367,11 @@
         </summary>
         <div class="doc-body">
           <h4>Overview</h4>
-          <p>Explore World Bank development data with interactive visualizations. Compare countries and regions across key indicators spanning economic growth, health, education, and infrastructure.</p>
+          <p>Explore a synthetic panel made to look like the World Development Indicators. The figures are invented for teaching and must not be cited. Compare countries and regions across key indicators spanning economic growth, health, education, and infrastructure.</p>
           <h4>Inputs</h4>
           <ul>
             <li><strong>Indicator:</strong> Choose from 15 development indicators (GDP per capita, life expectancy, enrollment rates, etc.)</li>
-            <li><strong>Countries:</strong> Select up to 50 countries</li>
+            <li><strong>Countries:</strong> Select up to 15 of 50 countries</li>
             <li><strong>Regions:</strong> 6 World Bank regions for aggregate comparison</li>
             <li><strong>Time range:</strong> Adjustable year slider</li>
           </ul>
@@ -1399,7 +1399,7 @@
       <h2>Deployment</h2>
       <p>Each app is self-contained and can be deployed independently to any of these platforms.</p>
     </div>
-    <table class="deploy-table">
+    <div style="overflow-x: auto;" tabindex="0" role="region" aria-label="Deployment options"><table class="deploy-table">
       <thead>
         <tr><th>Platform</th><th>Best For</th><th>How</th></tr>
       </thead>
@@ -1427,7 +1427,7 @@
         <tr>
           <td><strong>Docker</strong></td>
           <td>Any app — portable containers</td>
-          <td>Dockerfile per app (see repo)</td>
+          <td>Write a Dockerfile for the app you need</td>
         </tr>
         <tr>
           <td><strong>Your website</strong></td>
@@ -1435,7 +1435,7 @@
           <td><code>&lt;iframe src="https://app-url" width="100%" height="800"&gt;&lt;/iframe&gt;</code></td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
   </div>
 </section>
 
@@ -1453,7 +1453,7 @@
         <h3>Python Shiny <span style="color:var(--text-muted);font-weight:400;font-size:0.9rem">&middot; 6 apps</span></h3>
         <p>Modern reactive web apps in Python, deployable as Shinylive for zero-server client-side execution via WebAssembly.</p>
         <div class="features">
-          <span class="tag">shiny &ge; 0.6.0</span><span class="tag">numpy</span><span class="tag">scipy</span><span class="tag">matplotlib</span><span class="tag">pandas</span><span class="tag">statsmodels</span>
+          <span class="tag">shiny &ge; 1.11.0</span><span class="tag">numpy</span><span class="tag">scipy</span><span class="tag">matplotlib</span><span class="tag">pandas</span><span class="tag">statsmodels</span>
         </div>
       </div>
       <div class="setup-card">

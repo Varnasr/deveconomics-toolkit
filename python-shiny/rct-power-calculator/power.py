@@ -31,7 +31,7 @@ from scipy import stats
 
 __all__ = [
     "design_effect", "z_alpha", "se_standardised",
-    "n_total", "n_per_arm", "power", "mde",
+    "n_total", "n_per_arm", "n_all_arms", "clusters_needed", "power", "mde",
 ]
 
 
@@ -76,6 +76,26 @@ def n_per_arm(effect_size, alpha=0.05, target_power=0.8, p=0.5, de=1.0,
     """
     N = n_total(effect_size, alpha, target_power, p, de, two_sided, n_arms)
     return N * p, N * (1.0 - p)
+
+
+def n_all_arms(effect_size, alpha=0.05, target_power=0.8, p=0.5, de=1.0,
+               two_sided=True, n_arms=2):
+    """People to recruit in each arm, control first, rounded up.
+
+    `n_total` and `n_per_arm` describe one treatment-control comparison. With
+    more than two arms the trial also has to recruit the other treatment arms,
+    and a total read off one comparison leaves them out. Arms are equal in size
+    when there are more than two, so `p` is used only for a two-arm trial.
+    """
+    n_arms = int(n_arms)
+    share = p if n_arms == 2 else 0.5
+    n_t, n_c = n_per_arm(effect_size, alpha, target_power, share, de, two_sided, n_arms)
+    return [int(np.ceil(n_c))] + [int(np.ceil(n_t))] * (n_arms - 1)
+
+
+def clusters_needed(n_people, cluster_size):
+    """Clusters of `cluster_size` that hold `n_people`, rounded up."""
+    return int(np.ceil(n_people / cluster_size))
 
 
 def power(effect_size, n_total_, alpha=0.05, p=0.5, de=1.0,

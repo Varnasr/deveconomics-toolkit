@@ -44,6 +44,8 @@ compute_theil <- function(x) {
 compute_palma <- function(x) {
   x <- sort(x[x >= 0])
   n <- length(x)
+  # Below three observations the bottom 40% holds nobody.
+  if (n < 3) return(NA_real_)
   bottom_40_cutoff <- floor(n * 0.40)
   top_10_cutoff <- floor(n * 0.90)
   bottom_40_share <- sum(x[1:bottom_40_cutoff])
@@ -53,17 +55,12 @@ compute_palma <- function(x) {
 }
 
 compute_quantile_shares <- function(x, n_groups) {
-  x <- sort(x[x >= 0])
-  n <- length(x)
-  total <- sum(x)
-  groups <- cut(seq_len(n),
-                breaks = quantile(seq_len(n), probs = seq(0, 1, length.out = n_groups + 1)),
-                include.lowest = TRUE, labels = FALSE)
-  shares <- tapply(x, groups, sum) / total * 100
+  # One rule for who falls in which group, shared with the summary table, so the
+  # chart and the table cannot disagree.
   labels <- paste0("Q", seq_len(n_groups))
   data.frame(
     quantile = factor(labels, levels = labels),
-    share = as.numeric(shares)
+    share = compute_income_shares(x, n_groups)
   )
 }
 
@@ -76,7 +73,8 @@ compute_income_shares <- function(x, n_groups) {
   for (i in seq_len(n_groups)) {
     idx_start <- breaks[i] + 1
     idx_end <- breaks[i + 1]
-    shares[i] <- sum(x[idx_start:idx_end]) / total * 100
+    # With fewer observations than groups a group can be empty.
+    if (idx_end >= idx_start) shares[i] <- sum(x[idx_start:idx_end]) / total * 100
   }
   shares
 }
@@ -414,7 +412,7 @@ ui <- fluidPage(
               "used single measure of inequality. It equals twice the area between the Lorenz",
               "curve and the line of perfect equality."),
             div(class = "formula-box",
-              "G = (2 / n * mu) * SUM_i [ i * x_(i) ] - (n + 1) / n"),
+              "G = 2 / (n^2 * mu) * SUM_i [ i * x_(i) ] - (n + 1) / n"),
             p("Where x_(i) are values sorted in ascending order, n is population size, and mu is the mean.",
               "The coefficient ranges from 0 (perfect equality) to 1 (perfect inequality).",
               "Typical country-level Gini values for income range from about 0.25 (Scandinavian countries)",
@@ -452,9 +450,10 @@ ui <- fluidPage(
             h3("Development Economics Context"),
             h4("World Bank Poverty Monitoring"),
             p("The World Bank uses the Gini coefficient extensively in its",
-              "World Development Indicators (WDI) and PovcalNet databases. Inequality metrics",
-              "inform the Bank's twin goals of ending extreme poverty and boosting shared",
-              "prosperity (measured as income growth of the bottom 40%)."),
+              "World Development Indicators (WDI) and its Poverty and Inequality Platform (PIP),",
+              "which replaced PovcalNet. The Bank's scorecard tracks shared prosperity with",
+              "the number of economies whose Gini index is above 40, and with the Global",
+              "Prosperity Gap."),
 
             h4("Sustainable Development Goals (SDGs)"),
             p("SDG 10 ('Reduce inequality within and among countries') directly targets",
@@ -520,7 +519,7 @@ server <- function(input, output, session) {
   observeEvent(input$parse_a, {
     txt <- input$paste_data_a
     vals <- tryCatch({
-      v <- as.numeric(trimws(unlist(strsplit(txt, "[,;\\s]+"))))
+      v <- as.numeric(trimws(unlist(strsplit(txt, "[,;[:space:]]+"))))
       v[!is.na(v) & v >= 0]
     }, error = function(e) NULL)
     if (!is.null(vals) && length(vals) > 1) {
@@ -545,7 +544,7 @@ server <- function(input, output, session) {
   observeEvent(input$parse_b, {
     txt <- input$paste_data_b
     vals <- tryCatch({
-      v <- as.numeric(trimws(unlist(strsplit(txt, "[,;\\s]+"))))
+      v <- as.numeric(trimws(unlist(strsplit(txt, "[,;[:space:]]+"))))
       v[!is.na(v) & v >= 0]
     }, error = function(e) NULL)
     if (!is.null(vals) && length(vals) > 1) {

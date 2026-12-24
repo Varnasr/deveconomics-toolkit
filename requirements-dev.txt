@@ -1,9 +1,10 @@
 # Superset of every app's requirements, plus the test tooling. Each app keeps its
 # own requirements.txt for deployment; this file exists so CI can install once.
-shiny>=0.6.0
+shiny>=1.11.0
 numpy>=1.24
-scipy>=1.10
+scipy>=1.18.1
 pandas>=2.0
 matplotlib>=3.11.2
-statsmodels>=0.14
+jinja2
+statsmodels>=0.15.0
 pytest>=9.1.1

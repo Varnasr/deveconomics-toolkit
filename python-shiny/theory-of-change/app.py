@@ -164,6 +164,9 @@ def wrap_text(text: str, width: int = 22) -> str:
 # UI
 # ---------------------------------------------------------------------------
 
+DIAGRAM_MIN_WIDTH = 1150
+DIAGRAM_HEIGHT = 750
+
 app_ui = ui.page_sidebar(
     ui.sidebar(
         ui.h4("Configuration"),
@@ -242,7 +245,16 @@ app_ui = ui.page_sidebar(
     ui.navset_tab(
         ui.nav_panel(
             "Diagram",
-            ui.output_plot("toc_diagram", height="750px", width="100%"),
+            # The boxes need this much width to hold their text. The diagram scrolls
+            # inside the tab on any screen narrower than that.
+            ui.div(
+                ui.div(
+                    ui.output_plot("toc_diagram", height=f"{DIAGRAM_HEIGHT}px", width="100%"),
+                    style=f"min-width: {DIAGRAM_MIN_WIDTH}px;",
+                ),
+                style="overflow-x: auto;",
+                tabindex="0",
+            ),
         ),
         ui.nav_panel(
             "Summary Table",
@@ -256,6 +268,15 @@ app_ui = ui.page_sidebar(
             "About",
             ui.output_ui("about_page"),
         ),
+    ),
+    # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+    # legible width and scrolls inside its own tab. Page titles may wrap.
+    ui.tags.style(
+        "@media (max-width: 767px) {"
+        " .tab-pane { overflow-x: auto; }"
+        " .tab-pane .shiny-plot-output { min-width: 860px; }"
+        " .bslib-page-title { white-space: normal; }"
+        "}"
     ),
     title="Theory of Change Visualizer \u2014 Impact Mojo",
     fillable=True,
@@ -325,7 +346,14 @@ def server(input: Inputs, output: Outputs, session: Session):
         fig_w = n_levels * col_spacing + 2.0
         fig_h = max(max_items * row_spacing + 3.0, 6.0)
 
-        fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+        # Shiny keeps the figure's dpi and resizes the figure to the space on the
+        # page, which left the text at its old size over boxes half as wide. This
+        # dpi makes the page space equal the size the layout was worked out for.
+        width = session.clientdata.output_width("toc_diagram") or DIAGRAM_MIN_WIDTH
+        height = session.clientdata.output_height("toc_diagram") or DIAGRAM_HEIGHT
+        fig, ax = plt.subplots(
+            figsize=(fig_w, fig_h), dpi=min(width / fig_w, height / fig_h)
+        )
         fig.patch.set_facecolor(colors["bg"])
         ax.set_facecolor(colors["bg"])
 
@@ -655,8 +683,9 @@ def server(input: Inputs, output: Outputs, session: Session):
                 ),
                 ui.tags.li(
                     ui.strong("USAID: "),
-                    "The US Agency for International Development integrates ToC into its Program "
-                    "Cycle guidance (ADS 201). ToC is a core element of project design documents "
+                    "The US Agency for International Development, which stopped implementing foreign "
+                    "assistance on 1 July 2025, wrote ToC into its Program "
+                    "Cycle guidance (ADS 201). ToC was a core element of project design documents "
                     "and Collaboration, Learning, and Adapting (CLA) frameworks.",
                 ),
                 ui.tags.li(
@@ -833,7 +862,7 @@ def server(input: Inputs, output: Outputs, session: Session):
 
     # -- Export ------------------------------------------------------------
 
-    @render.download(filename=lambda: f"theory_of_change_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt")
+    @render.download_button(filename=lambda: f"theory_of_change_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt")
     def export_txt():
         data = toc_data()
         lines = []

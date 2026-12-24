@@ -18,7 +18,8 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          # SciPy 1.18 needs Python 3.12 or later.
+          python-version: "3.12"
           cache: pip
 
       - name: Install dependencies
@@ -67,7 +68,7 @@ jobs:
         with:
           r-version: release
 
-      # The five R apps are 5,113 lines and were checked by nothing at all.
+      # Until September 2026 nothing checked the five R apps at all.
       # `parse()` will not catch a logic error, but it does catch the class of
       # mistake that makes an app fail to start, which is what shipped unnoticed.
       - name: Parse every R app
@@ -84,3 +85,8 @@ jobs:
             if (length(bad)) quit(status = 1)
             cat(sprintf("PASS - %d R apps parse\n", length(files)))
           '
+
+      # Reads the functions out of each app.R with base R and compares them with
+      # closed forms. No package is installed, so this stays quick.
+      - name: Test the R arithmetic
+        run: Rscript tests/test_r_apps.R

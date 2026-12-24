@@ -182,10 +182,10 @@ app_ui = ui.page_sidebar(
             "Summary",
             ui.h3(ui.output_text("summary_title")),
             ui.row(
-                ui.column(3, ui.value_box("Net Present Value", ui.output_text("npv_display"), showcase=ui.HTML('<i class="fa-solid fa-chart-line" style="font-size:2rem"></i>'), theme="primary", id="npv_box")),
-                ui.column(3, ui.value_box("Benefit-Cost Ratio", ui.output_text("bcr_display"), showcase=ui.HTML('<i class="fa-solid fa-scale-balanced" style="font-size:2rem"></i>'), theme="info")),
-                ui.column(3, ui.value_box("Internal Rate of Return", ui.output_text("irr_display"), showcase=ui.HTML('<i class="fa-solid fa-percent" style="font-size:2rem"></i>'), theme="secondary")),
-                ui.column(3, ui.value_box("Payback Period", ui.output_text("payback_display"), showcase=ui.HTML('<i class="fa-solid fa-clock" style="font-size:2rem"></i>'), theme="dark")),
+                ui.column(3, ui.value_box("Net Present Value", ui.output_text("npv_display"), theme="primary", id="npv_box")),
+                ui.column(3, ui.value_box("Benefit-Cost Ratio", ui.output_text("bcr_display"), theme="info")),
+                ui.column(3, ui.value_box("Internal Rate of Return", ui.output_text("irr_display"), theme="secondary")),
+                ui.column(3, ui.value_box("Payback Period", ui.output_text("payback_display"), theme="dark")),
             ),
             ui.output_ui("npv_color_style"),
             ui.hr(),
@@ -247,18 +247,18 @@ and organizations such as **J-PAL** (Abdul Latif Jameel Poverty Action Lab).
 
 #### Net Present Value (NPV)
 
-$$
-NPV = \\sum_{t=0}^{T} \\frac{B_t - C_t}{(1+r)^t}
-$$
+```
+NPV = sum over t = 0 to T of (B_t - C_t) / (1 + r)^t
+```
 
 Where *B_t* = benefits in year *t*, *C_t* = costs in year *t*, *r* = discount rate, *T* = time horizon.
 A project is economically viable if **NPV > 0**.
 
 #### Benefit-Cost Ratio (BCR)
 
-$$
-BCR = \\frac{\\sum_{t=0}^{T} B_t / (1+r)^t}{\\sum_{t=0}^{T} C_t / (1+r)^t}
-$$
+```
+BCR = [sum over t of B_t / (1 + r)^t] / [sum over t of C_t / (1 + r)^t]
+```
 
 A project is worthwhile if **BCR > 1**.
 
@@ -266,9 +266,9 @@ A project is worthwhile if **BCR > 1**.
 
 The discount rate *r\\** at which NPV = 0:
 
-$$
-\\sum_{t=0}^{T} \\frac{B_t - C_t}{(1+r^*)^t} = 0
-$$
+```
+sum over t = 0 to T of (B_t - C_t) / (1 + r*)^t = 0
+```
 
 A project is acceptable if **IRR > opportunity cost of capital**.
 
@@ -283,12 +283,16 @@ The first year *t\\** in which cumulative discounted net benefits turn non-negat
 In development economics, the **social discount rate** is often lower than the private
 discount rate to reflect society's preference for future welfare. Common values:
 
-| Institution | Recommended Social Rate |
+| Institution | Real discount rate |
 |---|---|
-| World Bank | 3 -- 6% (varies by country income) |
-| UK Treasury (Green Book) | 3.5% (declining for long horizons) |
-| US OMB (Circular A-4) | 3% and 7% (dual rate) |
-| J-PAL / GiveWell | 3 -- 5% |
+| World Bank (2016 guidance note) | Tied to expected growth: 6% where income per head grows 3% a year, and 2% to 10% for growth of 1% to 5% |
+| UK Treasury (Green Book) | 3.0% since October 2026, down from 3.5%, with lower rates for the distant future |
+| US OMB (Circular A-4, 2003) | 3% and 7%, reported side by side |
+| J-PAL (cost-effectiveness work) | 10% |
+| GiveWell (cost-effectiveness models) | 4% |
+
+These were read from each institution's own documents in December 2026. Check the rate
+your funder asks for, and report the result at more than one rate.
 
 ---
 
@@ -308,12 +312,16 @@ benchmarks.
 
 ---
 
-### GiveWell Cost-Effectiveness Benchmarks
+### Cost-Effectiveness Benchmarks
 
-GiveWell considers interventions cost-effective if they avert a DALY for less than
-approximately **$50 -- $100** (varying by context). The World Health Organization
-historically used **1x -- 3x GDP per capita** per DALY averted as a threshold, though
-this benchmark has been revised in recent guidance.
+The two benchmarks on the CEA tab are yours to set. The starting values of 50 and 150 are
+placeholders and come from no institution.
+
+The WHO's **1 to 3 times GDP per capita** per DALY averted came out of its Commission on
+Macroeconomics and Health in 2001. WHO staff wrote in 2016 that it should never be used
+alone as a rule for deciding what to fund. GiveWell sets no cost-per-DALY threshold. It
+compares programmes in multiples of its own benchmark, and in November 2025 it was
+funding programmes at about 8 times that benchmark or better.
 
 ---
 
@@ -325,18 +333,31 @@ this benchmark has been revised in recent guidance.
    [www.povertyactionlab.org](https://www.povertyactionlab.org)
 3. **World Bank.** (2010). *Cost-Benefit Analysis in World Bank Projects.* Independent
    Evaluation Group.
-4. **GiveWell.** (2023). *Cost-Effectiveness Analysis -- GiveWell.*
-   [www.givewell.org](https://www.givewell.org)
+4. **GiveWell.** (2025). *Cost-Effectiveness Analysis -- GiveWell.*
+   [www.givewell.org](https://www.givewell.org/how-we-work/our-criteria/cost-effectiveness)
 5. **Dhaliwal, I., Duflo, E., Glennerster, R., & Tulloch, C.** (2013). "Comparative
    cost-effectiveness analysis to inform policy in developing countries: a general
    framework with applications for education." *Education Policy in Developing Countries*,
    pp. 285-338.
-6. **HM Treasury.** (2022). *The Green Book: Central Government Guidance on Appraisal
-   and Evaluation.*
+6. **HM Treasury.** *The Green Book: Central Government Guidance on Appraisal
+   and Evaluation*, with the supplementary guidance on discounting of October 2026.
+7. **World Bank.** (2016). *Discounting Costs and Benefits in Economic Analysis of World
+   Bank Projects.*
+8. **Bertram, M. Y., et al.** (2016). "Cost-effectiveness thresholds: pros and cons."
+   *Bulletin of the World Health Organization*, 94, 925-930.
 """),
                 class_="p-4",
             ),
         ),
+    ),
+    # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+    # legible width and scrolls inside its own tab. Page titles may wrap.
+    ui.tags.style(
+        "@media (max-width: 767px) {"
+        " .tab-pane { overflow-x: auto; }"
+        " .tab-pane .shiny-plot-output { min-width: 860px; }"
+        " .bslib-page-title { white-space: normal; }"
+        "}"
     ),
     title=ui.div(
         ui.h2("Cost-Benefit Analysis Tool", style="margin:0;display:inline"),
@@ -406,9 +427,13 @@ def server(input, output, session):
 
     @reactive.Calc
     def cost_category_series():
-        """Return dict of category name -> annual array for costs."""
+        """Return (category name, annual array) pairs for costs.
+
+        A list, because two categories may carry the same name and a dict would
+        silently drop the first of them from the table and the tornado.
+        """
         h = input.horizon()
-        cats = {}
+        cats = []
         for i in range(input.n_costs()):
             try:
                 name = input[f"cost_name_{i}"]() or f"Cost {i+1}"
@@ -416,14 +441,18 @@ def server(input, output, session):
                 gr = float(input[f"cost_growth_{i}"]() or 0)
             except Exception:
                 name, val, gr = f"Cost {i+1}", 0.0, 0.0
-            cats[name] = compute_annual_values(val, gr, h)
+            cats.append((name, compute_annual_values(val, gr, h)))
         return cats
 
     @reactive.Calc
     def benefit_category_series():
-        """Return dict of category name -> annual array for benefits."""
+        """Return (category name, annual array) pairs for benefits.
+
+        A list, because two categories may carry the same name and a dict would
+        silently drop the first of them from the table and the tornado.
+        """
         h = input.horizon()
-        cats = {}
+        cats = []
         for i in range(input.n_benefits()):
             try:
                 name = input[f"ben_name_{i}"]() or f"Benefit {i+1}"
@@ -432,7 +461,7 @@ def server(input, output, session):
                 sy = int(input[f"ben_start_{i}"]() or 0)
             except Exception:
                 name, val, gr, sy = f"Benefit {i+1}", 0.0, 0.0, 0
-            cats[name] = compute_annual_values(val, gr, h, start_year=sy)
+            cats.append((name, compute_annual_values(val, gr, h, start_year=sy)))
         return cats
 
     # --- Summary tab outputs ---
@@ -490,10 +519,10 @@ def server(input, output, session):
         ben_cats = benefit_category_series()
 
         rows = []
-        for name, series in cost_cats.items():
+        for name, series in cost_cats:
             pv = float(np.sum(discount_series(series, r)))
             rows.append({"Category": name, "Type": "Cost", f"Total Undiscounted ({cur})": f"{float(np.sum(series)):,.0f}", f"Present Value ({cur})": f"{pv:,.0f}"})
-        for name, series in ben_cats.items():
+        for name, series in ben_cats:
             pv = float(np.sum(discount_series(series, r)))
             rows.append({"Category": name, "Type": "Benefit", f"Total Undiscounted ({cur})": f"{float(np.sum(series)):,.0f}", f"Present Value ({cur})": f"{pv:,.0f}"})
 
@@ -503,7 +532,7 @@ def server(input, output, session):
         rows.append({"Category": "TOTAL BENEFITS", "Type": "---", f"Total Undiscounted ({cur})": f"{float(np.sum(benefit_series())):,.0f}", f"Present Value ({cur})": f"{total_b:,.0f}"})
         rows.append({"Category": "NET PRESENT VALUE", "Type": "---", f"Total Undiscounted ({cur})": "---", f"Present Value ({cur})": f"{total_b - total_c:,.0f}"})
 
-        return render.DataGrid(pd.DataFrame(rows), row_selection_mode="none")
+        return render.DataGrid(pd.DataFrame(rows), selection_mode="none")
 
     # --- Cash Flows tab ---
 
@@ -573,7 +602,7 @@ def server(input, output, session):
             f"Discounted Net ({cur})": [f"{v:,.0f}" for v in disc_net],
             f"Cumulative NPV ({cur})": [f"{v:,.0f}" for v in cum],
         })
-        return render.DataGrid(df, row_selection_mode="none")
+        return render.DataGrid(df, selection_mode="none")
 
     # --- Sensitivity tab ---
 
@@ -592,7 +621,7 @@ def server(input, output, session):
             high_npvs = []
 
             # Vary each cost category +/- 20%
-            for name, series in cost_category_series().items():
+            for name, series in cost_category_series():
                 other_costs = costs - series
                 npv_low = compute_npv(other_costs + series * 0.8, benefits, r)
                 npv_high = compute_npv(other_costs + series * 1.2, benefits, r)
@@ -601,7 +630,7 @@ def server(input, output, session):
                 high_npvs.append(npv_high)
 
             # Vary each benefit category +/- 20%
-            for name, series in benefit_category_series().items():
+            for name, series in benefit_category_series():
                 other_bens = benefits - series
                 npv_low = compute_npv(costs, other_bens + series * 0.8, r)
                 npv_high = compute_npv(costs, other_bens + series * 1.2, r)
@@ -626,14 +655,12 @@ def server(input, output, session):
             low_npvs = low_npvs[order]
             high_npvs = high_npvs[order]
 
-            # Ensure low < high for bar drawing
-            bar_left = np.minimum(low_npvs, high_npvs)
-            bar_right = np.maximum(low_npvs, high_npvs)
-
             fig, ax = plt.subplots(figsize=(10, max(4, len(labels) * 0.55 + 1.5)))
             y_pos = np.arange(len(labels))
-            ax.barh(y_pos, (bar_right - base_npv) / 1e3, left=base_npv / 1e3, height=0.6, color=COLORS["benefit"], alpha=0.85, label="+20%")
-            ax.barh(y_pos, (bar_left - base_npv) / 1e3, left=base_npv / 1e3, height=0.6, color=COLORS["cost"], alpha=0.85, label="-20%")
+            # Colour says which way the parameter moved, not which way the NPV did.
+            # A cost that rises 20% lowers the NPV, so its bar points left.
+            ax.barh(y_pos, (high_npvs - base_npv) / 1e3, left=base_npv / 1e3, height=0.6, color=COLORS["net"], alpha=0.85, label="Parameter +20%")
+            ax.barh(y_pos, (low_npvs - base_npv) / 1e3, left=base_npv / 1e3, height=0.6, color="#E67E22", alpha=0.85, label="Parameter -20%")
             ax.axvline(base_npv / 1e3, color=COLORS["text"], linewidth=1.5, linestyle="-")
             ax.set_yticks(y_pos)
             ax.set_yticklabels(labels)
@@ -720,7 +747,13 @@ def server(input, output, session):
                 ui.column(3, ui.strong("Probability NPV > 0:"), ui.br(), f"{prob_pos:.1f}%"),
                 ui.column(3, ui.strong("Mean NPV:"), ui.br(), fmt_currency(np.mean(npv_samples), cur)),
                 ui.column(3, ui.strong("Std Dev:"), ui.br(), fmt_currency(np.std(npv_samples), cur)),
-                ui.column(3, ui.strong("95% CI:"), ui.br(), f"{fmt_currency(np.percentile(npv_samples, 2.5), cur)} to {fmt_currency(np.percentile(npv_samples, 97.5), cur)}"),
+                ui.column(3, ui.strong("Middle 95% of runs:"), ui.br(), f"{fmt_currency(np.percentile(npv_samples, 2.5), cur)} to {fmt_currency(np.percentile(npv_samples, 97.5), cur)}"),
+            ),
+            ui.p(
+                "Each year's costs and benefits are varied on their own, so good and bad years "
+                "partly cancel out. If an estimate is wrong in the same direction every year, the "
+                "real range is wider than this.",
+                class_="text-muted small mt-2 mb-0",
             ),
             class_="bg-light p-3 rounded mt-2",
         )

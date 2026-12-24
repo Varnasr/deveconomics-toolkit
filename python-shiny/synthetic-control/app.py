@@ -15,6 +15,18 @@ from shiny import App, reactive, render, ui
 # UI
 # ---------------------------------------------------------------------------
 
+def interpret_pvalue(p):
+    """The strictest conventional level a placebo p-value passes.
+
+    With J donors the smallest p-value possible is 1 / (J + 1), so nineteen are
+    needed before a result can reach 5%.
+    """
+    for level in (0.01, 0.05, 0.10):
+        if p <= level:
+            return f"Significant at {level:.0%}"
+    return f"Not significant at conventional levels (p = {p:.3f})"
+
+
 app_ui = ui.page_sidebar(
     ui.sidebar(
         ui.h4("Synthetic Control Visualizer"),
@@ -63,7 +75,7 @@ app_ui = ui.page_sidebar(
         ui.nav_panel(
             "SCM Plot",
             ui.output_plot("scm_plot", height="560px"),
-            ui.output_text_verbatim("scm_summary"),
+            ui.output_code("scm_summary"),
         ),
         ui.nav_panel(
             "Weights",
@@ -78,12 +90,21 @@ app_ui = ui.page_sidebar(
         ui.nav_panel(
             "Pre-Treatment Fit",
             ui.output_plot("fit_plot", height="480px"),
-            ui.output_text_verbatim("fit_stats"),
+            ui.output_code("fit_stats"),
         ),
         ui.nav_panel(
             "About",
             ui.output_ui("about_content"),
         ),
+    ),
+    # On a phone a plot squeezed to 340 pixels cannot be read, so it keeps a
+    # legible width and scrolls inside its own tab. Page titles may wrap.
+    ui.tags.style(
+        "@media (max-width: 767px) {"
+        " .tab-pane { overflow-x: auto; }"
+        " .tab-pane .shiny-plot-output { min-width: 860px; }"
+        " .bslib-page-title { white-space: normal; }"
+        "}"
     ),
     title="Synthetic Control Visualizer — Impact Mojo",
     fillable=True,
@@ -193,6 +214,9 @@ def _solve_weights(treated_pre: np.ndarray, donors_pre: np.ndarray):
 
 # Shared matplotlib style helper
 _MPL_RC = {
+    # Shiny draws at the figure's dpi, so a host matplotlibrc would otherwise
+    # change the size of every label.
+    "figure.dpi": 100,
     "figure.facecolor": "#fafafa",
     "axes.facecolor": "#ffffff",
     "axes.edgecolor": "#cccccc",
@@ -310,7 +334,7 @@ def server(input, output, session):
         fig.suptitle("Synthetic Control Method — Gap Analysis", fontsize=14, fontweight="bold", y=0.99)
         return fig
 
-    @render.text
+    @render.code
     def scm_summary():
         res = scm_results()
         tp = res["treat_period"]
@@ -402,7 +426,7 @@ def server(input, output, session):
             )
         return ui.div(
             ui.output_plot("placebo_plot", height="520px"),
-            ui.output_text_verbatim("placebo_stats"),
+            ui.output_code("placebo_stats"),
         )
 
     @reactive.calc
@@ -454,7 +478,7 @@ def server(input, output, session):
         fig.tight_layout()
         return fig
 
-    @render.text
+    @render.code
     def placebo_stats():
         res = scm_results()
         gap = res["gap"]
@@ -484,9 +508,7 @@ def server(input, output, session):
             f"Pseudo p-value               : {pval:.3f}",
             "",
             f"Number of placebo iterations : {len(pgaps)}",
-            f"Interpretation: {'Significant at 10%' if pval <= 0.10 else 'Significant at 5%' if pval <= 0.05 else 'Not significant at conventional levels'}"
-            if pval <= 0.10
-            else f"Interpretation: Not significant at conventional levels (p = {pval:.3f})",
+            f"Interpretation: {interpret_pvalue(pval)}",
         ]
         return "\n".join(lines)
 
@@ -542,7 +564,7 @@ def server(input, output, session):
         fig.tight_layout()
         return fig
 
-    @render.text
+    @render.code
     def fit_stats():
         res = scm_results()
         treated = res["treated"]

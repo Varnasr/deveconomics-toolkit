@@ -81,12 +81,26 @@ theme_impact <- function(base_size = 13) {
     )
 }
 
-poverty_line_colors <- c(
-  "$1.90" = "#e63946",
-  "$2.15" = "#d62828",
-  "$3.65" = "#f77f00",
-  "$6.85" = "#fcbf49"
-)
+# World Bank international poverty lines, in 2021 PPP dollars a day.
+# Source: World Bank, "June 2025 Update to Global Poverty Lines", 5 June 2025.
+# This is the only place the current lines are written: the default, the preset
+# buttons, the comparison table and the charts all read it.
+wb_lines <- c(extreme = 3.00, lower_middle = 4.20, upper_middle = 8.30)
+wb_line_labels <- sprintf("$%.2f", wb_lines)
+
+# Growth of `growth` for everyone, then the same growth with a share `redist` of
+# the gain paid in equal amounts to the poorest fifth. When nothing is gained
+# there is nothing to share out, so the second scenario equals the first. It used
+# to charge the poorest fifth for a contraction, which could push an income below
+# zero.
+simulate_growth <- function(income, growth, redist) {
+  uniform <- income * (1 + growth)
+  if (growth <= 0 || redist <= 0) return(list(growth = uniform, redist = uniform))
+  shared <- income * (1 + growth * (1 - redist))
+  bottom <- which(income <= quantile(income, 0.20))
+  shared[bottom] <- shared[bottom] + sum(income) * growth * redist / length(bottom)
+  list(growth = uniform, redist = shared)
+}
 
 # ---------------------------------------------------------------------------
 # UI
@@ -157,6 +171,7 @@ ui <- fluidPage(
         margin: 15px 0;
       }
       .preset-btn { margin: 2px; }
+      .table-scroll { overflow-x: auto; }
       .about-section h4 { color: #1a3a5c; margin-top: 20px; }
       .about-section .formula {
         background: #f0f4f8;
@@ -221,15 +236,15 @@ ui <- fluidPage(
       hr(class = "section-divider"),
       h4("Poverty Line"),
       numericInput("poverty_line", "Poverty line ($ per day, PPP)",
-        value = 2.15, min = 0.1, max = 50, step = 0.05
+        value = wb_lines[["extreme"]], min = 0.1, max = 50, step = 0.05
       ),
       div(style = "margin-bottom: 10px;",
-        tags$label("World Bank preset lines:", style = "font-size: 12px; color: #666;"),
+        tags$label("World Bank lines (2021 PPP):", style = "font-size: 12px; color: #666;"),
         br(),
-        actionButton("preset_190", "$1.90", class = "btn btn-outline-secondary btn-sm preset-btn"),
-        actionButton("preset_215", "$2.15", class = "btn btn-outline-secondary btn-sm preset-btn"),
-        actionButton("preset_365", "$3.65", class = "btn btn-outline-secondary btn-sm preset-btn"),
-        actionButton("preset_685", "$6.85", class = "btn btn-outline-secondary btn-sm preset-btn")
+        lapply(names(wb_lines), function(k) {
+          actionButton(paste0("preset_", k), sprintf("$%.2f", wb_lines[[k]]),
+                       class = "btn btn-outline-secondary btn-sm preset-btn")
+        })
       ),
       checkboxInput("show_multi_lines", "Show multiple poverty lines simultaneously", value = FALSE),
 
@@ -269,7 +284,7 @@ ui <- fluidPage(
             condition = "input.show_multi_lines == true",
             hr(),
             h4("Comparison Across World Bank Poverty Lines"),
-            tableOutput("multi_line_table")
+            div(class = "table-scroll", tableOutput("multi_line_table"))
           )
         ),
 
@@ -288,6 +303,18 @@ ui <- fluidPage(
         # ----- Tab 3: Poverty Profile -----
         tabPanel("Poverty Profile",
           br(),
+          conditionalPanel(
+            condition = "input.data_source == 'paste'",
+            p("Pasted data carries no groups, so there is no profile to draw. This tab works
+               with the synthetic sample only.")
+          ),
+          conditionalPanel(
+            condition = "input.data_source == 'generate'",
+            p(class = "text-muted",
+              "The groups are invented. Each person in the synthetic sample is put in a group at
+               random, and incomes are then multiplied by 0.80 for rural, 0.85 for female-headed
+               households and 0.75 to 1.25 by region, so the gaps below come from those settings
+               and the headcount differs from the one on the first tab."),
           fluidRow(
             column(6, plotOutput("profile_location_plot", height = "380px")),
             column(6, plotOutput("profile_gender_plot", height = "380px"))
@@ -297,7 +324,8 @@ ui <- fluidPage(
           ),
           hr(),
           h4("FGT Indices by Subgroup"),
-          tableOutput("subgroup_table")
+          div(class = "table-scroll", tableOutput("subgroup_table"))
+          )
         ),
 
         # ----- Tab 4: Growth & Redistribution -----
@@ -311,8 +339,9 @@ ui <- fluidPage(
                   min = -10, max = 30, value = 5, step = 1, post = "%"),
                 sliderInput("redist_share", "Redistribution to bottom quintile (%)",
                   min = 0, max = 50, value = 10, step = 1, post = "%"),
-                helpText("Growth is applied uniformly. Redistribution transfers a share of
-                          total growth to the bottom 20%."),
+                helpText("Growth is applied uniformly. Redistribution pays a share of the
+                          total gain to the bottom 20% in equal amounts. With zero or
+                          negative growth there is no gain to share."),
                 actionButton("btn_simulate", "Run Simulation",
                   class = "btn-primary", style = "width: 100%;")
               )
@@ -325,7 +354,7 @@ ui <- fluidPage(
                 column(4, uiOutput("sim_card_growth")),
                 column(4, uiOutput("sim_card_redist"))
               ),
-              tableOutput("growth_table")
+              div(class = "table-scroll", tableOutput("growth_table"))
             )
           )
         ),
@@ -371,19 +400,22 @@ ui <- fluidPage(
             tags$table(
               class = "table table-bordered", style = "max-width: 600px;",
               tags$thead(tags$tr(
-                tags$th("Line"), tags$th("Value (2017 PPP $)"), tags$th("Description")
+                tags$th("Line"), tags$th("Current (2021 PPP)"), tags$th("Until June 2025 (2017 PPP)"), tags$th("Before 2022 (2011 PPP)")
               )),
               tags$tbody(
-                tags$tr(tags$td("Extreme poverty"), tags$td("$2.15/day"), tags$td("Updated international poverty line (2022 revision)")),
-                tags$tr(tags$td("Previous extreme"), tags$td("$1.90/day"), tags$td("Prior international poverty line (2015 PPP)")),
-                tags$tr(tags$td("Lower-middle"), tags$td("$3.65/day"), tags$td("Lower-middle income country poverty line")),
-                tags$tr(tags$td("Upper-middle"), tags$td("$6.85/day"), tags$td("Upper-middle income country poverty line"))
+                tags$tr(tags$td("International line (extreme poverty)"), tags$td("$3.00"), tags$td("$2.15"), tags$td("$1.90")),
+                tags$tr(tags$td("Lower-middle-income countries"), tags$td("$4.20"), tags$td("$3.65"), tags$td("$3.20")),
+                tags$tr(tags$td("Upper-middle-income countries"), tags$td("$8.30"), tags$td("$6.85"), tags$td("$5.50"))
               )
             ),
+            p("All values are dollars per person per day. Each line has to be used with incomes in
+               the same PPP base year, so a headcount at $3.00 (2021 PPP) should not be compared
+               with an older one at $2.15 (2017 PPP)."),
 
             h4("SDG 1: No Poverty"),
             p("Sustainable Development Goal 1 calls for ending poverty in all its forms everywhere
-               by 2030. Target 1.1 specifically aims to eradicate extreme poverty (below $2.15/day).
+               by 2030. Target 1.1 specifically aims to eradicate extreme poverty, measured
+               since June 2025 at $3.00 a day in 2021 PPP.
                The FGT indices are central to monitoring progress: the headcount ratio tracks
                prevalence, the poverty gap tracks depth, and FGT(2) tracks severity and
                inequality among the poor."),
@@ -406,8 +438,8 @@ ui <- fluidPage(
                and Policy"), ". Oxford University Press."
             ),
             div(class = "ref",
-              "World Bank (2022). Poverty and Shared Prosperity 2022: Correcting Course.
-               Washington, DC: World Bank."
+              "World Bank (2025). June 2025 Update to Global Poverty Lines. Factsheet, 5 June 2025. ",
+              tags$a("worldbank.org", href = "https://www.worldbank.org/en/news/factsheet/2025/06/05/june-2025-update-to-global-poverty-lines")
             ),
             div(class = "ref",
               "Watts, H. W. (1968). An economic definition of poverty. In D. P. Moynihan (Ed.),
@@ -447,10 +479,11 @@ server <- function(input, output, session) {
   })
 
   # Preset poverty line buttons
-  observeEvent(input$preset_190, { updateNumericInput(session, "poverty_line", value = 1.90) })
-  observeEvent(input$preset_215, { updateNumericInput(session, "poverty_line", value = 2.15) })
-  observeEvent(input$preset_365, { updateNumericInput(session, "poverty_line", value = 3.65) })
-  observeEvent(input$preset_685, { updateNumericInput(session, "poverty_line", value = 6.85) })
+  lapply(names(wb_lines), function(k) {
+    observeEvent(input[[paste0("preset_", k)]], {
+      updateNumericInput(session, "poverty_line", value = wb_lines[[k]])
+    })
+  })
 
   # Generate or parse data
   income_data <- reactive({
@@ -484,6 +517,8 @@ server <- function(input, output, session) {
 
   # Subgroups (regenerate with data)
   subgroups <- reactive({
+    # Groups are only ever invented for the synthetic sample, never for pasted data.
+    req(input$data_source == "generate")
     inc <- income_adj()
     if (is.null(inc)) return(NULL)
     assign_subgroups(length(inc))
@@ -578,7 +613,7 @@ server <- function(input, output, session) {
   output$multi_line_table <- renderTable({
     inc <- income_adj()
     req(inc)
-    lines <- c(1.90, 2.15, 3.65, 6.85)
+    lines <- unname(wb_lines)
     data.frame(
       `Poverty Line` = sprintf("$%.2f", lines),
       `FGT(0) Headcount` = sapply(lines, function(z) sprintf("%.1f%%", calc_fgt(inc, z, 0) * 100)),
@@ -601,8 +636,8 @@ server <- function(input, output, session) {
     # Build poverty lines data
     if (input$show_multi_lines) {
       plines <- data.frame(
-        z = c(1.90, 2.15, 3.65, 6.85),
-        label = c("$1.90", "$2.15", "$3.65", "$6.85")
+        z = unname(wb_lines),
+        label = wb_line_labels
       )
     } else {
       plines <- data.frame(z = z, label = sprintf("$%.2f", z))
@@ -639,8 +674,8 @@ server <- function(input, output, session) {
 
     if (input$show_multi_lines) {
       plines <- data.frame(
-        z = c(1.90, 2.15, 3.65, 6.85),
-        label = c("$1.90", "$2.15", "$3.65", "$6.85")
+        z = unname(wb_lines),
+        label = wb_line_labels
       )
     } else {
       plines <- data.frame(z = z, label = sprintf("$%.2f", z))
@@ -823,24 +858,12 @@ server <- function(input, output, session) {
     base_fgt2 <- calc_fgt(inc, z, 2)
 
     # Uniform growth
-    inc_growth <- inc * (1 + growth)
+    sim <- simulate_growth(inc, growth, redist)
+    inc_growth <- sim$growth
+    inc_redist <- sim$redist
     growth_fgt0 <- calc_fgt(inc_growth, z, 0)
     growth_fgt1 <- calc_fgt(inc_growth, z, 1)
     growth_fgt2 <- calc_fgt(inc_growth, z, 2)
-
-    # Growth + redistribution
-    total_growth_amount <- sum(inc) * growth
-    redist_amount <- total_growth_amount * redist
-    remaining_growth <- growth * (1 - redist)
-    inc_redist <- inc * (1 + remaining_growth)
-
-    # Identify bottom quintile
-    q20 <- quantile(inc, 0.20)
-    bottom_idx <- which(inc <= q20)
-    if (length(bottom_idx) > 0) {
-      per_person <- redist_amount / length(bottom_idx)
-      inc_redist[bottom_idx] <- inc_redist[bottom_idx] + per_person
-    }
     redist_fgt0 <- calc_fgt(inc_redist, z, 0)
     redist_fgt1 <- calc_fgt(inc_redist, z, 1)
     redist_fgt2 <- calc_fgt(inc_redist, z, 2)

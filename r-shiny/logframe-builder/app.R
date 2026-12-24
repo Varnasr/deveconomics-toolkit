@@ -344,7 +344,7 @@ get_theme_css <- function(theme_name) {
       header_text = "#FFFFFF",
       goal_color = "#1D70B8",
       purpose_color = "#00703C",
-      output_color = "#F47738",
+      output_color = "#B5470B",
       activity_color = "#912B88",
       progress_bar = "#00703C",
       border_color = "#B1B4B6"
@@ -357,11 +357,11 @@ get_theme_css <- function(theme_name) {
       bg_sidebar = "#002244",
       text_sidebar = "#FFFFFF",
       header_bg = "#F4A100",
-      header_text = "#002244",
+      header_text = "#FFFFFF",
       goal_color = "#002244",
-      purpose_color = "#F4A100",
-      output_color = "#009FDA",
-      activity_color = "#00AB51",
+      purpose_color = "#8A5A00",
+      output_color = "#00739E",
+      activity_color = "#007A3A",
       progress_bar = "#F4A100",
       border_color = "#DDDDDD"
     )
@@ -369,8 +369,19 @@ get_theme_css <- function(theme_name) {
   return(themes[[theme_name]])
 }
 
+# sprintf() refuses a format string above 8,192 bytes, and this stylesheet is
+# longer. Every rule in it was therefore lost and the app opened with an error
+# where its styles should be. This fills the %s slots in order, with no limit.
+fill_template <- function(template, ...) {
+  values <- vapply(list(...), as.character, character(1))
+  parts <- strsplit(template, "%s", fixed = TRUE)[[1]]
+  stopifnot(length(parts) == length(values) + 1)
+  parts <- gsub("%%", "%", parts, fixed = TRUE)
+  paste0(c(rbind(parts, c(values, ""))), collapse = "")
+}
+
 build_css <- function(theme) {
-  sprintf('
+  fill_template('
     /* ---- Global ---- */
     body {
       font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -407,7 +418,8 @@ build_css <- function(theme) {
 
     /* ---- Title ---- */
     .app-title {
-      background: linear-gradient(135deg, %s, %s);
+      background: %s;
+      border-bottom: 4px solid %s;
       color: %s;
       padding: 18px 25px;
       margin: -15px -15px 20px -15px;
@@ -561,6 +573,9 @@ build_css <- function(theme) {
       font-size: 11px;
       font-weight: 700;
       color: #333;
+      background: rgba(255,255,255,0.85);
+      padding: 0 5px;
+      border-radius: 6px;
     }
 
     /* ---- Results Chain ---- */
@@ -726,8 +741,7 @@ build_css <- function(theme) {
     }
 
     /* ---- Download buttons ---- */
-    .btn-csv { background-color: %s !important; color: white !important; border: none !important; }
-    .btn-html-report { background-color: %s !important; color: %s !important; border: none !important; }
+    .btn-csv, .btn-html-report { background-color: #FFFFFF !important; color: %s !important; border: 2px solid %s !important; }
 
     /* ---- Misc ---- */
     .section-divider {
@@ -757,8 +771,7 @@ build_css <- function(theme) {
     theme$primary, theme$secondary, theme$primary,
     theme$border_color,
     theme$primary, theme$header_text,
-    theme$border_color, theme$primary, theme$header_text,
-    theme$secondary, theme$accent, theme$header_text,
+    theme$primary, theme$secondary,
     theme$border_color
   )
 }
@@ -805,8 +818,8 @@ ui <- fluidPage(
         tabPanel("LogFrame Matrix", uiOutput("logframe_matrix_ui")),
         tabPanel("Indicator Tracker", uiOutput("indicator_tracker_ui")),
         tabPanel("Results Chain", uiOutput("results_chain_ui")),
-        tabPanel("Export Preview", uiOutput("export_preview_ui")),
-        tabPanel("About", uiOutput("about_ui"))
+        tabPanel("Export Preview", div(style = "overflow-x: auto;", tabindex = "0", uiOutput("export_preview_ui"))),
+        tabPanel("About", div(style = "overflow-x: auto;", tabindex = "0", uiOutput("about_ui")))
       )
     )
   )
